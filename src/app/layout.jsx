@@ -35,7 +35,7 @@ export default function RootLayout({ children }) {
           <a href="https://github.com/docyx/pc-part-dataset" className="underline underline-offset-2 hover:text-ink">
             docyx/pc-part-dataset
           </a>
-          . Prices are medians of filtered new and used eBay.ca listings, in CAD, before shipping, duty and brokerage.
+          . Prices are the lower quartile of matching new and used eBay.ca asking prices, in CAD, before shipping, duty and brokerage.
         </footer>
       </body>
     </html>

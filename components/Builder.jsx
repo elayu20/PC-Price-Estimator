@@ -325,7 +325,7 @@ export default function Builder({ buildId }) {
       const data = await response.json();
       if (isStale()) return;
 
-      // priceCad > 0 means we got a real median from eBay listings
+      // priceCad > 0 means we got a real price from eBay listings
       // priceCad === 0 means the API found no usable listings - treat that
       // as a failure to fetch a price, not a real $0 price
       if (data.priceCad && data.priceCad > 0) {
@@ -375,7 +375,7 @@ export default function Builder({ buildId }) {
       <div className="mb-5">
         <h1 className="guide-head text-4xl leading-none sm:text-5xl">{openBuild?.name ?? "New build"}</h1>
         <p className="mt-2 max-w-2xl text-sm text-ink-2">
-          Pick a part in each category. Prices are the median of filtered new and used eBay.ca listings, and incompatible parts are flagged.
+          Pick a part in each category. Prices are the lower-quartile asking price of matching new and used eBay.ca listings, and incompatible parts are flagged.
         </p>
       </div>
 
@@ -405,7 +405,7 @@ export default function Builder({ buildId }) {
             <span>Category</span>
             <span>Part</span>
             <span className="text-right">Listings</span>
-            <span className="pr-3 text-right">Median</span>
+            <span className="pr-3 text-right">Asking</span>
           </div>
           {CATEGORIES.map(({ key, label }) => (
             <PartCard

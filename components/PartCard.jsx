@@ -3,11 +3,11 @@ import { ConflictIcon } from "./Icons";
 import { specLabels } from "../utils/format";
 
 // Grid columns shared by the parts table header and every row, so the listings
-// and median figures line up down the whole table
+// and price figures line up down the whole table
 export const PART_COLUMNS = "md:grid-cols-[8.5rem_minmax(0,1fr)_5.5rem_8rem]";
 
 // One category row in the parts table: its search box (`children`), optional
-// filters, the selected part's specs, listing count and median price.
+// filters, the selected part's specs, listing count and asking price.
 // `issues` are this category's compatibility messages, `note` the number of
 // its footnote in the valuation sheet (or undefined)
 export default function PartCard({ category, label, partName, specs, price, priceError, issues, note, filters, children }) {

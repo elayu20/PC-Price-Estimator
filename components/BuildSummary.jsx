@@ -74,7 +74,7 @@ export default function BuildSummary({ title, categories, build, livePrices, pri
                         {pickedCount === 0
                             ? "No parts picked yet."
                             : <>{pricedCount} of {pickedCount} picked {pickedCount === 1 ? "part" : "parts"} priced{unpricedCount > 0 && <>, {unpricedCount} left out of the total</>}.</>}
-                        {" "}CAD, eBay.ca median, before shipping.
+                        {" "}CAD, eBay.ca asking prices, before shipping.
                         {oldestFetch && <> Oldest price fetched {timeAgo(oldestFetch)}.</>}
                     </p>
                     {notes.length > 0 && (

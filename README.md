@@ -2,7 +2,7 @@
 
 **Live demo: [pc-price-guide.vercel.app](https://pc-price-guide.vercel.app/)**. Example build: [AM5 gaming build](https://pc-price-guide.vercel.app/build/Ahd4Yyve)
 
-Pick PC parts and see what they actually sell for on eBay Canada. Each part is priced from live eBay.ca listings, filtered and reduced to a median, and the build total updates as you go. The app checks CPU, motherboard and RAM compatibility as you pick, and builds can be saved and shared by link.
+Pick PC parts and see what they actually sell for on eBay Canada. Each part is priced from live eBay.ca listings, filtered and reduced to one asking price, and the build total updates as you go. The app checks CPU, motherboard and RAM compatibility as you pick, and builds can be saved and shared by link.
 
 It's made for Canadian builders budgeting from the used market, where MSRP lists are no help.
 
@@ -15,7 +15,7 @@ It's made for Canadian builders budgeting from the used market, where MSRP lists
 ## Features
 
 - **~31,000 parts** across 7 categories (CPU, GPU, motherboard, RAM, storage, PSU, cooler), with searchable dropdowns and short spec labels.
-- **Live eBay.ca prices** in CAD. Each price is the median of matching new and used fixed-price listings, with the listing count and a footnote when a price is thin or stale.
+- **Live eBay.ca prices** in CAD. Each price is the lower quartile of matching new and used fixed-price asking prices, with the listing count and a footnote when a price is thin or stale.
 - **Compatibility checks**: CPU socket vs motherboard socket, RAM generation vs motherboard memory type, and RAM stick count vs slots. Incompatible options stay pickable but are flagged with the reason and sorted below compatible ones.
 - **Saved builds with share links** (`/build/<id>`), no account needed. The browser that made a build holds a secret edit token. Anyone else who opens the link can change parts and save their own copy, but can't overwrite the original.
 - **Mobile layout** with a fixed total bar that hides while the full summary is on screen.
@@ -50,10 +50,10 @@ data/*.json ──(prisma/seed.ts)──► Postgres ──► GET /api/parts?ca
 
 **The LGA1151 split.** 6th/7th-gen and 8th/9th-gen Intel CPUs use the same physical socket but don't work in each other's boards, and the dataset calls both "LGA1151". CPUs are split into `LGA1151-v1` and `-v2` by architecture. Boards are split by the chipset buried in the product name: `Z270` vs `Z370`, workstation `C236` vs `C246`, Supermicro `X11SS*` vs `X11SC*`, and Asus Maximus `IX` vs `XI`. The few boards that can't be identified accept both.
 
-**Turning eBay results into a fair price.** eBay search is fuzzy, and a raw average was badly skewed. A $15 "box only" listing, a $1,000 listing in "PLC Processors", and an RX 9060 XT showing up for an RX 9070 XT search all got averaged in. The pricing pipeline now:
+**Turning eBay results into a fair price.** eBay search is fuzzy, and a raw average was badly skewed. A $15 "box only" listing, a $1,000 listing in "PLC Processors", and an RX 9060 XT showing up for an RX 9070 XT search all got averaged in. Then a "Gigabyte RTX 5070" search priced at $1,924, because half its matches were 5070 Ti cards. The pricing pipeline now:
 1. Filters by eBay category, fixed price, and new or used condition, and drops "for parts" listings.
-2. Rejects titles with junk words (`box only`, `broken`, `bracket`, `lot`, …) and titles missing any model-number word from the query (`i9-14900K` matches `I9 14900K`).
-3. Takes the **median**.
+2. Rejects titles with junk words (`box only`, `broken`, `bracket`, `lot`, …) and titles missing any model-number word from the query (`i9-14900K` matches `I9 14900K`). The model number must also carry the same variant suffix as the query, so `RTX 5070` skips `5070 Ti`, `RX 7900 XT` skips `XTX`, and `7700X` skips `7700X3D`.
+3. Drops listings under 40% of the median (empty boxes the title filter missed), then takes the **lower quartile**. These are active listings, so they are asking prices, and asks run above sale prices: fairly priced parts sell fast and overpriced ones linger. The lower quartile lands closer to recent sold prices. That took the RTX 5070 from $1,924 to about $1,430. eBay's sold-price data (Marketplace Insights API) is restricted, so sold prices aren't used directly.
 4. Searches North American sellers first, because overseas sellers fill the results with inflated asks. This took an RTX 3070 from $1,404 to $661 and a Noctua NH-D15 from $208 to $134.
 5. Falls back to broader queries for GPUs (chipset model) and RAM (no exact speed) when there are fewer than 5 matching listings.
 
@@ -100,7 +100,7 @@ Other scripts: `npm test` (Vitest), `npm run lint`, `npm run typecheck`, `npm ru
 `tests/` covers the pure logic:
 - `compatibility.test.js`: the compatibility rules.
 - `partSpecs.test.js`: socket derivation, the LGA1151 split, memory types and name deduplication, using real part names from the dataset.
-- `pricing.test.js`: the listing filters, median and fallback queries.
+- `pricing.test.js`: the listing filters, variant matching, lower-quartile estimate and fallback queries.
 
 CI runs lint, typecheck and tests on every push.
 
