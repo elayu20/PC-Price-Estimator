@@ -77,10 +77,11 @@ export async function searchEbay(keyword, categoryId, nearbyOnly = false) {
     // We use encodeURIComponent to turn spaces into %20 (e.g. RTX 4090 -> RTX%204090)
     // Only fixed-price new/used listings: auctions show the current bid, not
     // what the part sells for, and "for parts" condition items aren't working parts.
-    // limit=50 leaves enough listings after pricing.js drops the junk
+    // limit=200 (the most one call returns) leaves enough listings after
+    // pricing.js drops the junk, for the same one call of the daily budget
     const filters = ["buyingOptions:{FIXED_PRICE}", "conditions:{NEW|USED}"];
     if (nearbyOnly) filters.push("itemLocationRegion:NORTH_AMERICA");
-    const params = new URLSearchParams({ q: keyword, limit: "50", filter: filters.join(",") });
+    const params = new URLSearchParams({ q: keyword, limit: "200", filter: filters.join(",") });
     if (categoryId) params.set("category_ids", categoryId);
     const url = `https://api.ebay.com/buy/browse/v1/item_summary/search?${params}`;
 

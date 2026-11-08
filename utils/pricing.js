@@ -10,15 +10,51 @@ function squash(text) {
     return text.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+// Suffixes that make a different, usually pricier, model when they follow a
+// model number: "RTX 5070 Ti", "RX 7900 XTX", "Ryzen 7 7800X3D". Longest
+// first, so "xtx" isn't read as "xt". Only checked after a word ending in a
+// digit (or "x" for X3D), so "1000W Titanium" PSUs still match "1000W"
+const VARIANT_SUFFIXES = ["super", "xtx", "xt", "ti"];
+
+// The variant suffixes right after a model word, joined: "" for a plain
+// "RTX 5070", "ti" for "5070 Ti", "tisuper" for "4070 Ti SUPER"
+function variantAfter(word, after) {
+    if (/\d$/.test(word)) {
+        let variant = "";
+        for (;;) {
+            const rest = after.slice(variant.length);
+            if (rest.startsWith("xtreme")) break; // Gigabyte AORUS XTREME
+            const suffix = VARIANT_SUFFIXES.find(s => rest.startsWith(s));
+            if (!suffix) break;
+            variant += suffix;
+        }
+        return variant;
+    }
+    return word.endsWith("x") && after.startsWith("3d") ? "3d" : "";
+}
+
+// True if the title has the model word followed by the same variant as in the
+// query: a "5070" query skips "RTX 5070 Ti" titles, and a "3060 Ti" query
+// skips plain "RTX 3060" ones
+function hasModelWord(squashedTitle, word, squashedQuery) {
+    const queryAt = squashedQuery.indexOf(word);
+    const wanted = variantAfter(word, squashedQuery.slice(queryAt + word.length));
+    for (let i = squashedTitle.indexOf(word); i !== -1; i = squashedTitle.indexOf(word, i + 1)) {
+        if (variantAfter(word, squashedTitle.slice(i + word.length)) === wanted) return true;
+    }
+    return false;
+}
+
 // eBay's search is fuzzy: "Gigabyte GAMING OC RX 9070 XT" also returns RX 9060 XT
 // cards. A title must contain every query word that has a digit in it (model
 // numbers, capacities, speeds) to count
 function matchesModel(title, query) {
     const squashedTitle = squash(title);
+    const squashedQuery = squash(query);
     return query
         .split(/\s+/)
         .filter(word => /\d/.test(word))
-        .every(word => squashedTitle.includes(squash(word)));
+        .every(word => hasModelWord(squashedTitle, squash(word), squashedQuery));
 }
 
 // With fewer usable listings than this, the next, broader query is tried
@@ -43,18 +79,29 @@ export function fallbackQueries(part) {
     return [];
 }
 
-function median(sortedValues) {
-    const mid = Math.floor(sortedValues.length / 2);
-    return sortedValues.length % 2
-        ? sortedValues[mid]
-        : (sortedValues[mid - 1] + sortedValues[mid]) / 2;
+// Value at fraction f (0-1) of a sorted list, interpolating between neighbours
+function percentile(sortedValues, f) {
+    const pos = (sortedValues.length - 1) * f;
+    const low = Math.floor(pos);
+    const high = Math.ceil(pos);
+    return sortedValues[low] + (sortedValues[high] - sortedValues[low]) * (pos - low);
 }
 
-// Returns { priceCad, listingCount }: the median CAD price of the listings that
-// look like the part itself, or a price of 0 if none do. The median ignores the
-// overpriced and multi-model listings that skewed the old plain average
+// Listings under this share of the median are dropped as accessories or empty
+// boxes that the title filter missed (e.g. "$20 RTX 5070 box")
+const MIN_SHARE_OF_MEDIAN = 0.4;
+
+// Active listings are asking prices, and they run above what parts sell for:
+// fairly priced listings sell quickly, overpriced ones stay up. The lower
+// quartile of the asks tracks recent sold prices better than the median does
+// (RTX 5070, Nov 2026: median ask $1,625, lower quartile $1,272, used sold
+// prices about $1,100-1,300)
+const ASK_PERCENTILE = 0.25;
+
+// Returns { priceCad, listingCount }: the lower-quartile CAD asking price of
+// the listings that look like the part itself, or a price of 0 if none do
 export function estimatePrice(itemSummaries, query) {
-    const prices = (itemSummaries ?? [])
+    let prices = (itemSummaries ?? [])
         .filter(item => item?.price?.currency === "CAD")
         // eBay counts "For parts or not working" (7000) as a used condition, so
         // the search's USED filter lets it through
@@ -67,5 +114,8 @@ export function estimatePrice(itemSummaries, query) {
     if (prices.length === 0) {
         return { priceCad: 0, listingCount: 0 };
     }
-    return { priceCad: median(prices), listingCount: prices.length };
+    const floor = percentile(prices, 0.5) * MIN_SHARE_OF_MEDIAN;
+    prices = prices.filter(price => price >= floor);
+    const priceCad = Math.round(percentile(prices, ASK_PERCENTILE) * 100) / 100;
+    return { priceCad, listingCount: prices.length };
 }
