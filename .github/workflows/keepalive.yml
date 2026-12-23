@@ -1,10 +1,11 @@
-# Supabase free projects pause after ~1 week without activity.
-# Load a saved build every 3 days so the production DB gets a real query.
+# Supabase pauses free projects with little activity (one read every 3 days
+# wasn't enough). Query the production DB every 6 hours, on top of the daily
+# Vercel cron in vercel.json. A failed run means the site's DB is down.
 name: Keep DB awake
 
 on:
   schedule:
-    - cron: "17 9 */3 * *"
+    - cron: "43 */6 * * *"
   workflow_dispatch:
 
 jobs:
@@ -12,4 +13,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Query the production DB
-        run: curl --fail --silent --show-error --retry 3 --retry-delay 20 --retry-all-errors -o /dev/null -w "%{http_code}\n" https://pc-price-guide.vercel.app/api/builds/Ahd4Yyve
+        run: curl --fail --silent --show-error --retry 3 --retry-delay 20 --retry-all-errors https://pc-price-guide.vercel.app/api/keepalive
